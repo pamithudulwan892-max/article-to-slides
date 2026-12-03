@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Article to Slides</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 860px; margin: 0 auto; padding: 24px 16px; color: #1c2430; background: #f4f6f9; }
+  h1 { margin: 0 0 16px; }
+  .card { background: #fff; border: 1px solid #dde2e8; border-radius: 12px; padding: 18px; margin-bottom: 18px; }
+  textarea { width: 100%; box-sizing: border-box; min-height: 170px; font: inherit; padding: 10px; border: 1px solid #c9d0d9; border-radius: 8px; resize: vertical; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+  button { font: inherit; font-weight: 600; padding: 9px 16px; border: 0; border-radius: 8px; background: #1f5eff; color: #fff; cursor: pointer; }
+  button.secondary { background: #e7ebf0; color: #1c2430; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .muted { color: #667085; font-size: 14px; }
+  .error { color: #a4161a; font-weight: 600; }
+  .spinner { display: inline-block; width: 16px; height: 16px; border: 3px solid #c9d6ff; border-top-color: #1f5eff; border-radius: 50%; animation: spin .8s linear infinite; vertical-align: middle; margin-right: 6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .slide { min-height: 230px; padding: 28px; border-radius: 12px; background: linear-gradient(135deg, #1f3c88, #1f5eff); color: #fff; }
+  .slide .num { opacity: .8; font-size: 14px; letter-spacing: .05em; text-transform: uppercase; }
+  .slide h2 { margin: 6px 0 14px; font-size: 28px; }
+  .slide li { font-size: 19px; margin: 6px 0; }
+  .notes { margin-top: 14px; padding: 14px 16px; background: #fff8e1; border-left: 4px solid #e0a100; border-radius: 8px; }
+  .notes h3 { margin: 0 0 4px; font-size: 14px; text-transform: uppercase; letter-spacing: .05em; color: #8a6100; }
+  .nav { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; }
+  .dots { display: flex; gap: 6px; }
+  .dots span { width: 10px; height: 10px; border-radius: 50%; background: #c9d0d9; }
+  .dots span.on { background: #1f5eff; }
+</style>
+</head>
+<body>
+<h1>Article to Slides</h1>
+
+<div class="card">
+  <label for="text"><strong>Paste an article or paragraph</strong></label>
+  <textarea id="text" placeholder="Paste at least a few sentences here..."></textarea>
+  <div class="row">
+    <button id="generate">Generate Slides</button>
+    <button id="sample" class="secondary">Use sample text</button>
+    <span id="count" class="muted">0 characters</span>
+  </div>
+  <p id="status" role="status"></p>
+</div>
+
+<div class="card" id="deck" hidden>
+  <div class="slide">
+    <div class="num" id="num"></div>
+    <h2 id="title"></h2>
+    <ul id="bullets"></ul>
+  </div>
+  <div class="notes">
+    <h3>Speaker notes</h3>
+    <p id="notes" style="margin:0"></p>
+  </div>
+  <div class="nav">
+    <button id="prev" class="secondary">Previous</button>
+    <div class="dots" id="dots"></div>
+    <button id="speak" class="secondary">Read Aloud</button>
+    <button id="next">Next</button>
+  </div>
+  <p class="muted">Tip: you can also use the left and right arrow keys.</p>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const SAMPLE = "Solar energy is radiant light and heat from the Sun that is harnessed using a range of technologies such as solar power to generate electricity, solar thermal energy, and solar architecture. It is an essential source of renewable energy, and its technologies are broadly characterized as either passive solar or active solar depending on how they capture and distribute solar energy or convert it into solar power. Active solar techniques include the use of photovoltaic systems, concentrated solar power, and solar water heating to harness the energy. Passive solar techniques include orienting a building to the Sun, selecting materials with favorable thermal mass or light-dispersing properties, and designing spaces that naturally circulate air.";
+let slides = [], current = 0;
+
+$("text").oninput = () => $("count").textContent = $("text").value.length + " characters";
+$("sample").onclick = () => { $("text").value = SAMPLE; $("text").oninput(); };
+
+$("generate").onclick = async () => {
+  const text = $("text").value.trim();
+  $("status").className = "";
+  if (text.length < 50) { $("status").className = "error"; $("status").textContent = "Please paste at least 50 characters."; return; }
+  stopSpeaking();
+  $("generate").disabled = true;
+  $("status").innerHTML = '<span class="spinner"></span>Generating slides...';
+  try {
+    const r = await fetch("/api/slides", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+    const data = await r.json();
+    if (!r.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Something went wrong.");
+    slides = data.slides; current = 0;
+    show();
+    $("deck").hidden = false;
+    $("status").textContent = "Done. 5 slides ready.";
+  } catch (err) {
+    $("status").className = "error";
+    $("status").textContent = err instanceof TypeError ? "Cannot reach the server. Is it running?" : err.message;
+  } finally {
+    $("generate").disabled = false;
+  }
+};
+
+function show() {
+  const s = slides[current];
+  $("num").textContent = `Slide ${current + 1} of ${slides.length}`;
+  $("title").textContent = s.slide_title;
+  $("bullets").replaceChildren(...s.bullet_points.map(b => Object.assign(document.createElement("li"), { textContent: b })));
+  $("notes").textContent = s.speaker_notes;
+  $("prev").disabled = current === 0;
+  $("next").disabled = current === slides.length - 1;
+  $("dots").replaceChildren(...slides.map((_, i) => Object.assign(document.createElement("span"), { className: i === current ? "on" : "" })));
+}
+
+function go(step) {
+  const n = current + step;
+  if (!slides.length || n < 0 || n >= slides.length) return;
+  stopSpeaking();
+  current = n;
+  show();
+}
+$("prev").onclick = () => go(-1);
+$("next").onclick = () => go(1);
+document.addEventListener("keydown", e => {
+  if (e.target === $("text")) return;
+  if (e.key === "ArrowLeft") go(-1);
+  if (e.key === "ArrowRight") go(1);
+});
+
+// Bonus: read the speaker notes with the browser's built-in speech synthesis
+function stopSpeaking() { speechSynthesis.cancel(); $("speak").textContent = "Read Aloud"; }
+$("speak").onclick = () => {
+  if (speechSynthesis.speaking) return stopSpeaking();
+  const u = new SpeechSynthesisUtterance(slides[current].speaker_notes);
+  u.onend = () => $("speak").textContent = "Read Aloud";
+  speechSynthesis.speak(u);
+  $("speak").textContent = "Stop";
+};
+</script>
+</body>
+</html>
