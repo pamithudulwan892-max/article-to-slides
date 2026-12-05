@@ -21,7 +21,10 @@
   .slide .num { opacity: .8; font-size: 14px; letter-spacing: .05em; text-transform: uppercase; }
   .slide h2 { margin: 6px 0 14px; font-size: 28px; }
   .slide li { font-size: 19px; margin: 6px 0; }
-  .notes { margin-top: 14px; padding: 14px 16px; background: #fff8e1; border-left: 4px solid #e0a100; border-radius: 8px; }
+  .notes, .visual { margin-top: 14px; padding: 14px 16px; border-radius: 8px; }
+  .notes { background: #fff8e1; border-left: 4px solid #e0a100; }
+  .visual { background: #eaf7ee; border-left: 4px solid #2f9e57; }
+  .visual h3 { margin: 0 0 4px; font-size: 14px; text-transform: uppercase; letter-spacing: .05em; color: #1f6b3a; }
   .notes h3 { margin: 0 0 4px; font-size: 14px; text-transform: uppercase; letter-spacing: .05em; color: #8a6100; }
   .nav { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; }
   .dots { display: flex; gap: 6px; }
@@ -48,6 +51,10 @@
     <div class="num" id="num"></div>
     <h2 id="title"></h2>
     <ul id="bullets"></ul>
+  </div>
+  <div class="visual">
+    <h3>Suggested visual</h3>
+    <p id="visual" style="margin:0"></p>
   </div>
   <div class="notes">
     <h3>Speaker notes</h3>
@@ -84,7 +91,7 @@ $("generate").onclick = async () => {
     slides = data.slides; current = 0;
     show();
     $("deck").hidden = false;
-    $("status").textContent = "Done. 5 slides ready.";
+    $("status").textContent = `Done. ${slides.length} slides ready.`;
   } catch (err) {
     $("status").className = "error";
     $("status").textContent = err instanceof TypeError ? "Cannot reach the server. Is it running?" : err.message;
@@ -99,6 +106,7 @@ function show() {
   $("title").textContent = s.slide_title;
   $("bullets").replaceChildren(...s.bullet_points.map(b => Object.assign(document.createElement("li"), { textContent: b })));
   $("notes").textContent = s.speaker_notes;
+  $("visual").textContent = s.visual_suggestion;
   $("prev").disabled = current === 0;
   $("next").disabled = current === slides.length - 1;
   $("dots").replaceChildren(...slides.map((_, i) => Object.assign(document.createElement("span"), { className: i === current ? "on" : "" })));
